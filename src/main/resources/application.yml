@@ -5,3 +5,7 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+
+pg:
+  admin:
+    token: ${PG_ADMIN_TOKEN:}

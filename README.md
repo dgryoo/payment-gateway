@@ -23,3 +23,7 @@ setup은 처음 실행할 때 임의의 DB 비밀번호를 담은 .env를 생성
 ```
 
 CI는 push와 pull_request에서 같은 verify.sh를 호출하고 결과를 verification-reports 아티팩트로 보관한다. Git 작업 트리에서는 로컬 변경과 스테이징된 diff의 공백 오류를 검사한다.
+
+## PG 서비스 설계
+
+[요구사항과 정책 결정 표](docs/requirements.md)에서 시작한다. [API 계약](docs/api.md), [거래 흐름](docs/architecture.md), [ERD](docs/erd.md), [단계별 개발 범위와 인수 테스트](docs/roadmap.md)를 함께 검토한다. 도메인별 세부 기준은 [가맹점](docs/domain/merchant.md), [결제](docs/domain/payment.md), [취소](docs/domain/cancellation.md), [Webhook](docs/domain/webhook.md), [정산](docs/domain/settlement.md)에 있다.

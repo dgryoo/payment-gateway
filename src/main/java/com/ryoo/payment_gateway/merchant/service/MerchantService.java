@@ -1,0 +1,27 @@
+package com.ryoo.payment_gateway.merchant.service;
+
+import com.ryoo.payment_gateway.merchant.domain.Merchant;
+import com.ryoo.payment_gateway.merchant.repository.MerchantRepository;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class MerchantService {
+  private final MerchantRepository merchants;
+
+  public MerchantService(MerchantRepository merchants) {
+    this.merchants = merchants;
+  }
+
+  @Transactional
+  public Merchant register(String name) {
+    return merchants.save(new Merchant(name.strip()));
+  }
+
+  @Transactional(readOnly = true)
+  public Optional<Merchant> find(UUID id) {
+    return merchants.findById(id);
+  }
+}

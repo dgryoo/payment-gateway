@@ -1,0 +1,69 @@
+package com.ryoo.payment_gateway;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.querydsl.jpa.impl.JPAQueryFactory;
+import jakarta.persistence.EntityManager;
+import java.util.UUID;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Bean;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+@SpringBootTest
+@ActiveProfiles("test")
+@Tag("integration")
+class PaymentGatewayApplicationTests {
+  @TestConfiguration(proxyBeanMethods = false)
+  static class Infrastructure {
+    @Bean
+    @ServiceConnection
+    PostgreSQLContainer postgres() {
+      return new PostgreSQLContainer("postgres:18.7");
+    }
+
+    @Bean
+    @ServiceConnection(name = "redis")
+    GenericContainer<?> redis() {
+      return new GenericContainer<>("redis:7.4.9").withExposedPorts(6379);
+    }
+  }
+
+  @Autowired JdbcTemplate jdbc;
+  @Autowired EntityManager entityManager;
+  @Autowired StringRedisTemplate redis;
+
+  @Test
+  @Transactional
+  void contextLoads() {
+    jdbc.update("insert into harness_probe (id, label) values (?, ?)", 1L, "ready");
+    var probe = QHarnessProbe.harnessProbe;
+    assertThat(
+            new JPAQueryFactory(entityManager)
+                .select(probe.label)
+                .from(probe)
+                .where(probe.id.eq(1L))
+                .fetchOne())
+        .isEqualTo("ready");
+  }
+
+  @Test
+  void storesAndReadsRedisValue() {
+    String key = "harness:" + UUID.randomUUID();
+    try {
+      redis.opsForValue().set(key, "ready");
+      assertThat(redis.opsForValue().get(key)).isEqualTo("ready");
+    } finally {
+      redis.delete(key);
+    }
+  }
+}

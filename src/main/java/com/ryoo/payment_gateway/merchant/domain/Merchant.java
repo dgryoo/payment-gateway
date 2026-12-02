@@ -6,7 +6,8 @@ import java.util.UUID;
 @Entity
 public class Merchant {
   public enum Status {
-    ACTIVE
+    ACTIVE,
+    SUSPENDED
   }
 
   @Id
@@ -25,6 +26,11 @@ public class Merchant {
   public Merchant(String name) {
     this.name = name;
     this.status = Status.ACTIVE;
+  }
+
+  public void update(String newName, Status newStatus) {
+    if (newName != null) name = newName.strip();
+    if (newStatus != null) status = newStatus;
   }
 
   public UUID getId() {

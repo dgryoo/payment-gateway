@@ -14,3 +14,6 @@ pg:
     key: ${PG_MERCHANT_KEY:}
   mock:
     mode: ${PG_MOCK_MODE:APPROVE}
+  webhook:
+    host: ${PG_WEBHOOK_HOST:}
+    secret: ${PG_WEBHOOK_SECRET:}

@@ -1,5 +1,6 @@
 package com.ryoo.payment_gateway.payment.web;
 
+import com.ryoo.payment_gateway.auth.MerchantEndpoint;
 import com.ryoo.payment_gateway.merchant.service.MerchantService;
 import jakarta.servlet.http.*;
 import java.nio.charset.StandardCharsets;
@@ -36,7 +37,7 @@ class PaymentAccess implements WebMvcConfigurer, HandlerInterceptor {
   public boolean preHandle(
       HttpServletRequest request, HttpServletResponse response, Object handler) {
     if (!(handler instanceof HandlerMethod method)
-        || !PaymentController.class.isAssignableFrom(method.getBeanType())) return true;
+        || !method.getBeanType().isAnnotationPresent(MerchantEndpoint.class)) return true;
     String header = request.getHeader(HttpHeaders.AUTHORIZATION);
     if (credential == null
         || merchantId == null

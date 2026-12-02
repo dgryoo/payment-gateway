@@ -7,6 +7,9 @@ import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.Repository;
 
 public interface PaymentRepository extends Repository<Payment, UUID> {
+  @Query(value = "select status from merchant where id=:id for share", nativeQuery = true)
+  String merchantStatus(UUID id);
+
   Optional<Payment> findByIdAndMerchantId(UUID id, UUID merchantId);
 
   @Query(
@@ -44,7 +47,8 @@ public interface PaymentRepository extends Repository<Payment, UUID> {
 
   @Modifying
   @Query(
-      value = "insert into payment_event(payment_id,sequence,status) values (:id,:seq,:status)",
+      value =
+          "insert into payment_event(payment_id,sequence,status,amount_delta) select id,:seq,:status,case when :status='APPROVED' then amount else 0 end from payment where id=:id",
       nativeQuery = true)
   void appendEvent(UUID id, long seq, String status);
 

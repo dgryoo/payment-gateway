@@ -20,6 +20,17 @@ public class MerchantService {
     return merchants.save(new Merchant(name.strip()));
   }
 
+  @Transactional
+  public Optional<Merchant> update(UUID id, String name, Merchant.Status status) {
+    return merchants
+        .lockForUpdate(id)
+        .map(
+            m -> {
+              m.update(name, status);
+              return m;
+            });
+  }
+
   @Transactional(readOnly = true)
   public Optional<Merchant> find(UUID id) {
     return merchants.findById(id);

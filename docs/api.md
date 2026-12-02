@@ -72,4 +72,26 @@ curl -i "http://localhost:8080/v1/payments/${PAYMENT_ID}" \
 | TIMEOUT_AFTER_COMMIT | 카드사는 이미 승인했으나 응답 유실로 202 UNKNOWN. 다음 대사에서 APPROVED |
 | TIMEOUT_BEFORE_COMMIT | 카드사에 기록되기 전에 202 UNKNOWN. 장애 모드를 해제하고 재시작하면 기존 참조로 재처리 |
 
-결제 생성·승인 키는 공백을 제외한 출력 가능한 ASCII 1~128자다. 승인 입력은 mock- 접두사와 영숫자·밑줄·하이픈 1~100자로 이루어진 가상 토큰이다. 같은 생성 요청은 승인 완료 후에도 최초의 201 READY를 재생한다. 진행 중인 같은 승인 요청은 202, 같은 키에 다른 본문은 409, 다른 키로 이미 선점된 결제를 승인하면 409다. 현재 구현된 HTTP 경로는 생성·승인·단건 조회이며 상태 전이 이력은 DB에 저장한다.
+결제 생성·승인 키는 공백을 제외한 출력 가능한 ASCII 1~128자다. 승인 입력은 mock- 접두사와 영숫자·밑줄·하이픈 1~100자로 이루어진 가상 토큰이다. 같은 생성 요청은 승인 완료 후에도 최초의 201 READY를 재생한다. 진행 중인 같은 승인 요청은 202, 같은 키에 다른 본문은 409, 다른 키로 이미 선점된 결제를 승인하면 409다. 상태 전이 이력은 DB에 저장하며 아래 이력 API에서 조회한다.
+
+## 취소·이력·Webhook·정산 API
+
+아래 경로에는 /v1 접두사를 붙인다. 운영자 요청은 PG_ADMIN_TOKEN, 가맹점 요청은 PG_MERCHANT_KEY를 Bearer 토큰으로 사용한다.
+
+| 권한·메서드 | 경로 | 요청과 결과 |
+| --- | --- | --- |
+| 운영자 PATCH | /admin/merchants/{id} | name 또는 status(ACTIVE, SUSPENDED) 변경 |
+| 가맹점 POST | /payments/{id}/cancellations | Idempotency-Key 필수. 전액은 {"mode":"FULL"}, 부분은 {"mode":"PARTIAL","amount":3000}. 201 성공, 202 미확정, 422 카드사 거절, 409 충돌 |
+| 가맹점 GET | /payments/{id}/cancellations/{cancellationId} | 취소 ID·상태·금액 조회 |
+| 가맹점 GET | /payments/{id}/events | afterSequence(기본 0), limit(1~200). 결제별 순번, eventId, 상태, 취소 ID, 확정 금액 변동 반환 |
+| 가맹점 PUT | /merchant/webhook | {"url":"https://shop.example/pg/results"}. 서버의 허용 호스트와 서명 키를 먼저 설정 |
+| 운영자 GET | /admin/merchants/{id}/deliveries/{eventId} | 시도 횟수, 최근 HTTP 상태, 다음 시도 시각, 전송 상태 |
+| 운영자 POST | /admin/merchants/{id}/deliveries/{eventId}/retry | EXHAUSTED 건의 동일 eventId 재전송 예약 |
+| 운영자 POST | /admin/merchants/{id}/fee-rules | 예시 {"rate":0.035,"effectiveFrom":"2026-12-01T00:00:00Z","refundFee":true}. rate는 0~1 사이 비율 |
+| 운영자 POST | /admin/merchants/{id}/settlements | periodStart, periodEnd를 UTC 오프셋 포함 시각으로 전송. 200 마감 요약. 같은 기간은 기존 정산 ID 반환 |
+| 가맹점 GET | /settlements | before(기간 종료 시각), limit로 최근 마감부터 조회 |
+| 가맹점 GET | /settlements/{id} | after(항목 eventId), limit로 수수료 근거 항목 조회 |
+
+예를 들어 10,000원 승인 후 3,000원 부분 취소를 요청하면 결제 조회의 canceledAmount는 3,000, cancelableAmount는 7,000이다. 이후 FULL을 요청하면 남은 7,000원을 취소한다. 최초 승인 키를 재전송하면 승인 당시의 APPROVED 응답이 재생되고, 결제 GET에는 현재 CANCELED가 반환된다.
+
+Webhook 수신 설정은 [통지 정책](domain/webhook.md), 환입과 반올림 예시는 [정산 정책](domain/settlement.md)에 있다.

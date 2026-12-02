@@ -11,7 +11,9 @@ public class Payment {
     APPROVING,
     UNKNOWN,
     APPROVED,
-    DECLINED
+    DECLINED,
+    PARTIALLY_CANCELED,
+    CANCELED
   }
 
   @Id private UUID id;
@@ -20,6 +22,12 @@ public class Payment {
 
   @Enumerated(EnumType.STRING)
   private Status status;
+
+  private long canceledAmount;
+
+  public long getCanceledAmount() {
+    return canceledAmount;
+  }
 
   private long sequence;
   private Instant updatedAt;

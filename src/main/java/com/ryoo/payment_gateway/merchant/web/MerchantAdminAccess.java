@@ -1,5 +1,6 @@
 package com.ryoo.payment_gateway.merchant.web;
 
+import com.ryoo.payment_gateway.auth.AdminEndpoint;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.nio.charset.StandardCharsets;
@@ -29,7 +30,7 @@ class MerchantAdminAccess implements WebMvcConfigurer, HandlerInterceptor {
   public boolean preHandle(
       HttpServletRequest request, HttpServletResponse response, Object handler) {
     if (!(handler instanceof HandlerMethod method)
-        || !MerchantAdminController.class.isAssignableFrom(method.getBeanType())) {
+        || !method.getBeanType().isAnnotationPresent(AdminEndpoint.class)) {
       return true;
     }
     String header = request.getHeader(HttpHeaders.AUTHORIZATION);

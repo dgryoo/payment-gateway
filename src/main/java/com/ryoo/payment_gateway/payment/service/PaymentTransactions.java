@@ -1,5 +1,6 @@
 package com.ryoo.payment_gateway.payment.service;
 
+import com.ryoo.payment_gateway.api.ApiProblem;
 import com.ryoo.payment_gateway.payment.domain.Payment;
 import com.ryoo.payment_gateway.payment.domain.Payment.Status;
 import com.ryoo.payment_gateway.payment.repository.PaymentRepository;
@@ -20,6 +21,7 @@ public class PaymentTransactions {
   }
 
   public Payment create(UUID merchant, String key, long amount) {
+    requireActive(merchant);
     UUID candidate = UUID.randomUUID();
     int inserted = payments.insert(candidate, merchant, key, amount);
     Payment payment = payments.byCreationKey(merchant, key);
@@ -34,6 +36,7 @@ public class PaymentTransactions {
   }
 
   public Optional<Claim> begin(UUID merchant, UUID id, String key, String digest) {
+    requireActive(merchant);
     return payments
         .lockOwned(id, merchant)
         .map(
@@ -63,6 +66,11 @@ public class PaymentTransactions {
       payment.deferNextCheck();
     }
     return payment;
+  }
+
+  private void requireActive(UUID merchant) {
+    if (!"ACTIVE".equals(payments.merchantStatus(merchant)))
+      throw new ApiProblem(403, "MERCHANT_SUSPENDED");
   }
 
   private void record(Payment payment) {

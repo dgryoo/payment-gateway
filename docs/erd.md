@@ -111,3 +111,5 @@ erDiagram
 ## 결제 1차 구현의 물리 모델
 
 V2 마이그레이션은 KRW 단일 통화와 결제당 한 번의 승인에 맞춰 논리 모델을 축소했다. 생성 키는 payment에, 승인 키와 가상 토큰의 SHA-256 지문은 payment_approval에 저장한다. 각 키의 유일 범위는 가맹점과 명령 종류다. payment_event의 결제별 순번은 상태를 변경하는 트랜잭션에서 기록한다. mock_card_approval의 참조번호는 결제 UUID이며 승인 결과를 독립적으로 보존한다.
+
+V3는 cancellation, mock_card_cancellation, webhook_subscription, webhook_delivery, fee_rule, settlement, settlement_item을 추가한다. payment에 누적 취소액을 두고 payment_event에 UUID·취소 참조·금액 변동을 추가한다. 기존 승인 이벤트의 금액은 원 결제에서 채운다. 이력과 발송 행은 event_id로, 정산 항목은 event_id와 불변 요율 rule_id로 연결한다.

@@ -1,5 +1,6 @@
 package com.ryoo.payment_gateway.payment.web;
 
+import com.ryoo.payment_gateway.auth.MerchantEndpoint;
 import com.ryoo.payment_gateway.payment.domain.Payment;
 import com.ryoo.payment_gateway.payment.domain.Payment.Status;
 import com.ryoo.payment_gateway.payment.service.*;
@@ -11,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.JsonNode;
 
+@MerchantEndpoint
 @RestController
 @RequestMapping("/v1/payments")
 class PaymentController {
@@ -26,14 +28,16 @@ class PaymentController {
       long canceledAmount,
       long cancelableAmount,
       String code) {
-    static Details of(Payment p, Status status) {
+    static Details of(Payment p, Status status, long canceled) {
       return new Details(
           p.getId(),
           p.getAmount(),
           "KRW",
           status,
-          0,
-          status == Status.APPROVED ? p.getAmount() : 0,
+          canceled,
+          (status == Status.APPROVED || status == Status.PARTIALLY_CANCELED)
+              ? p.getAmount() - canceled
+              : 0,
           status == Status.DECLINED ? "CARD_DECLINED" : null);
     }
   }
@@ -58,13 +62,15 @@ class PaymentController {
         || amount.longValue() > 100_000_000) return ResponseEntity.badRequest().build();
     Payment p = transactions.create(merchantId, key, amount.longValue());
     return ResponseEntity.created(URI.create("/v1/payments/" + p.getId()))
-        .body(Details.of(p, Status.READY));
+        .body(Details.of(p, Status.READY, 0));
   }
 
   @GetMapping("/{id}")
   ResponseEntity<Details> find(@RequestAttribute UUID merchantId, @PathVariable UUID id) {
     return ResponseEntity.of(
-        transactions.find(merchantId, id).map(p -> Details.of(p, p.getStatus())));
+        transactions
+            .find(merchantId, id)
+            .map(p -> Details.of(p, p.getStatus(), p.getCanceledAmount())));
   }
 
   @PostMapping("/{id}/approvals")
@@ -78,12 +84,13 @@ class PaymentController {
     Payment p = payment.get();
     int httpStatus =
         switch (p.getStatus()) {
-          case APPROVED -> 200;
+          case APPROVED, PARTIALLY_CANCELED, CANCELED -> 200;
           case DECLINED -> 422;
           case APPROVING, UNKNOWN -> 202;
           default -> throw new IllegalStateException("Unexpected approval state");
         };
-    return ResponseEntity.status(httpStatus).body(Details.of(p, p.getStatus()));
+    return ResponseEntity.status(httpStatus)
+        .body(Details.of(p, httpStatus == 200 ? Status.APPROVED : p.getStatus(), 0));
   }
 
   record Conflict(String code) {}

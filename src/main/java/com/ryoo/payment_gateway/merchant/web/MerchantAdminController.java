@@ -1,5 +1,6 @@
 package com.ryoo.payment_gateway.merchant.web;
 
+import com.ryoo.payment_gateway.auth.AdminEndpoint;
 import com.ryoo.payment_gateway.merchant.domain.Merchant;
 import com.ryoo.payment_gateway.merchant.service.MerchantService;
 import jakarta.validation.Valid;
@@ -10,6 +11,7 @@ import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+@AdminEndpoint
 @RestController
 @RequestMapping("/v1/admin/merchants")
 public class MerchantAdminController {
@@ -32,6 +34,16 @@ public class MerchantAdminController {
     var result = Details.from(service.register(request.name()));
     return ResponseEntity.created(URI.create("/v1/admin/merchants/" + result.merchantId()))
         .body(result);
+  }
+
+  record Changes(@Size(max = 255) String name, Merchant.Status status) {}
+
+  @PatchMapping("/{id}")
+  ResponseEntity<Details> update(@PathVariable UUID id, @Valid @RequestBody Changes body) {
+    if ((body.name() == null && body.status() == null)
+        || (body.name() != null && body.name().isBlank()))
+      return ResponseEntity.badRequest().build();
+    return ResponseEntity.of(service.update(id, body.name(), body.status()).map(Details::from));
   }
 
   @GetMapping("/{id}")

@@ -27,3 +27,7 @@ CI는 push와 pull_request에서 같은 verify.sh를 호출하고 결과를 veri
 ## PG 서비스 설계
 
 [요구사항과 정책 결정 표](docs/requirements.md)에서 시작한다. [API 계약](docs/api.md), [거래 흐름](docs/architecture.md), [ERD](docs/erd.md), [단계별 개발 범위와 인수 테스트](docs/roadmap.md)를 함께 검토한다. 도메인별 세부 기준은 [가맹점](docs/domain/merchant.md), [결제](docs/domain/payment.md), [취소](docs/domain/cancellation.md), [Webhook](docs/domain/webhook.md), [정산](docs/domain/settlement.md)에 있다.
+
+## 승인 이후의 흐름
+
+같은 결제를 부분 취소한 뒤 FULL 요청으로 잔액 전부를 취소할 수 있다. Webhook은 허용 HTTPS 호스트·서명 비밀 설정과 URL 등록 후 발송한다. 정산은 운영자가 요율과 적용 시점을 등록하고 기간을 마감하면 가맹점이 항목별로 조회한다. [취소·통지·정산 API](docs/api.md)

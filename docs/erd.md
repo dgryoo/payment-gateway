@@ -4,7 +4,6 @@
 
 ```mermaid
 erDiagram
-    MERCHANT ||--o{ API_KEY : issues
     MERCHANT ||--o{ PAYMENT : owns
     MERCHANT ||--o{ COMMAND : submits
     PAYMENT ||--o{ CANCELLATION : receives
@@ -21,12 +20,6 @@ erDiagram
         string name
         string status
         string webhook_url
-    }
-    API_KEY {
-        uuid id PK
-        uuid merchant_id FK
-        string secret_hash
-        string status
     }
     PAYMENT {
         uuid id PK
@@ -114,3 +107,7 @@ erDiagram
 | 정산 | UNIQUE(merchant_id, currency, period_start, period_end)와 원천 event_id 유일성을 검사한다. 요율 유효 기간 겹침을 검증하고 항목별 요율 값을 보존한다. |
 
 등록·변경 시각, 보관 기한 및 파티셔닝은 물리 설계에서 확정한다. 서명 비밀 원문은 이력에 포함하지 않는다.
+
+## 결제 1차 구현의 물리 모델
+
+V2 마이그레이션은 KRW 단일 통화와 결제당 한 번의 승인에 맞춰 논리 모델을 축소했다. 생성 키는 payment에, 승인 키와 가상 토큰의 SHA-256 지문은 payment_approval에 저장한다. 각 키의 유일 범위는 가맹점과 명령 종류다. payment_event의 결제별 순번은 상태를 변경하는 트랜잭션에서 기록한다. mock_card_approval의 참조번호는 결제 UUID이며 승인 결과를 독립적으로 보존한다.

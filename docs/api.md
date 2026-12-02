@@ -1,6 +1,6 @@
 # 쇼핑몰 연동 API 초안
 
-경로 접두사는 /v1이다. 아래 계약은 구현 전 합의를 위한 제안이다. 쇼핑몰은 Authorization: Bearer 헤더에 가맹점 API 키를 보낸다. 서버가 키로 가맹점을 식별한다. 운영자 경로는 별도 운영자 인증이 필요하며 수단은 TBD다. 본문은 JSON, 시간은 UTC ISO 8601, 금액은 최소 단위 정수다.
+경로 접두사는 /v1이다. 아래 계약은 구현 전 합의를 위한 제안이다. 쇼핑몰은 Authorization: Bearer 헤더에 가맹점 API 키를 보낸다. 서버는 고정 키 하나를 검증하고 설정에 연결된 가맹점으로 처리한다. 운영자 경로는 별도 운영자 인증이 필요하며 수단은 TBD다. 본문은 JSON, 시간은 UTC ISO 8601, 금액은 최소 단위 정수다.
 
 ## 거래 API
 
@@ -30,8 +30,6 @@
 | 운영자 | POST /admin/merchants | name → 201 merchantId, status |
 | 운영자 | GET /admin/merchants/{id} | id → 200 name, status |
 | 운영자 | PATCH /admin/merchants/{id} | name 또는 status → 200 갱신된 가맹점 |
-| 운영자 | POST /admin/merchants/{id}/keys | 발급 요청 → 201 keyId, 최초 1회 secret |
-| 운영자 | DELETE /admin/merchants/{id}/keys/{keyId} | 폐기 → 204 |
 | 가맹점 | PUT /merchant/webhook | url → 200 등록 URL. 서명 키 발급·회전 계약 TBD |
 | 운영자 | POST /admin/merchants/{id}/fee-rules | rate, effectiveFrom → 201 feeRuleId |
 | 가맹점 | GET /settlements | 기간·커서 → 200 해당 가맹점의 기간별 합계와 다음 커서 |
@@ -44,3 +42,34 @@
 Mock 카드사 명령은 PG 내부 경계다. 승인·취소 모두 고유 참조를 받아 결과를 저장하고 참조별 조회를 지원한다. 쇼핑몰의 API 키로 Mock 장애 모드를 설정하는 경로는 제공하지 않는다.
 
 가맹점 등록·단건 조회의 구현 계약과 개발 환경 운영자 인증 설정은 [가맹점 문서](domain/merchant.md)에 있다.
+
+## 구현된 결제 한 건 실행 예시
+
+1. 운영자 API로 등록한 가맹점의 UUID를 .env의 PG_MERCHANT_ID에 넣는다. PG_MERCHANT_KEY에는 쇼핑몰과 공유할 임의의 비밀값을 설정하고 README의 local 프로필로 앱을 재시작한다.
+2. 호출하는 쉘의 PG_MERCHANT_KEY에도 같은 값을 설정한다. 아래 예시에서 첫 응답의 paymentId를 PAYMENT_ID에 넣는다. 매번 새 결제를 만들 때는 새 생성 키를 사용한다.
+3. 기본 동작은 승인 성공이다. PG_MOCK_MODE를 변경하고 재시작하면 다른 서버 시나리오를 재현할 수 있다.
+
+```bash
+curl -i http://localhost:8080/v1/payments \
+  -H "Authorization: Bearer ${PG_MERCHANT_KEY}" \
+  -H 'Idempotency-Key: create-example-1' -H 'Content-Type: application/json' \
+  -d '{"amount":10000,"currency":"KRW"}'
+
+curl -i "http://localhost:8080/v1/payments/${PAYMENT_ID}/approvals" \
+  -H "Authorization: Bearer ${PG_MERCHANT_KEY}" \
+  -H 'Idempotency-Key: approve-example-1' -H 'Content-Type: application/json' \
+  -d '{"paymentToken":"mock-token-1"}'
+
+curl -i "http://localhost:8080/v1/payments/${PAYMENT_ID}" \
+  -H "Authorization: Bearer ${PG_MERCHANT_KEY}"
+```
+
+| PG_MOCK_MODE | 승인 요청과 이후 조회 |
+| --- | --- |
+| APPROVE | 200 APPROVED |
+| DECLINE | 422 DECLINED, 사유 CARD_DECLINED |
+| DELAY | 202 UNKNOWN. 카드사 결과는 3초 뒤 공개되고 다음 대사에서 APPROVED |
+| TIMEOUT_AFTER_COMMIT | 카드사는 이미 승인했으나 응답 유실로 202 UNKNOWN. 다음 대사에서 APPROVED |
+| TIMEOUT_BEFORE_COMMIT | 카드사에 기록되기 전에 202 UNKNOWN. 장애 모드를 해제하고 재시작하면 기존 참조로 재처리 |
+
+결제 생성·승인 키는 공백을 제외한 출력 가능한 ASCII 1~128자다. 승인 입력은 mock- 접두사와 영숫자·밑줄·하이픈 1~100자로 이루어진 가상 토큰이다. 같은 생성 요청은 승인 완료 후에도 최초의 201 READY를 재생한다. 진행 중인 같은 승인 요청은 202, 같은 키에 다른 본문은 409, 다른 키로 이미 선점된 결제를 승인하면 409다. 현재 구현된 HTTP 경로는 생성·승인·단건 조회이며 상태 전이 이력은 DB에 저장한다.

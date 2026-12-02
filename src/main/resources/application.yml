@@ -9,3 +9,8 @@ spring:
 pg:
   admin:
     token: ${PG_ADMIN_TOKEN:}
+  merchant:
+    id: ${PG_MERCHANT_ID:}
+    key: ${PG_MERCHANT_KEY:}
+  mock:
+    mode: ${PG_MOCK_MODE:APPROVE}

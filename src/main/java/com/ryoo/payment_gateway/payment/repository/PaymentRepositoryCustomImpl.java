@@ -1,31 +1,35 @@
 package com.ryoo.payment_gateway.payment.repository;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
-import com.ryoo.payment_gateway.payment.domain.*;
+import com.ryoo.payment_gateway.payment.domain.Payment;
+import com.ryoo.payment_gateway.payment.domain.QPayment;
 import jakarta.persistence.LockModeType;
-import java.time.*;
-import java.util.*;
-import org.springframework.stereotype.Repository;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
-@Repository
-public class PaymentQueries {
+public class PaymentRepositoryCustomImpl implements PaymentRepositoryCustom {
   private final JPAQueryFactory query;
 
-  public PaymentQueries(JPAQueryFactory query) {
+  public PaymentRepositoryCustomImpl(JPAQueryFactory query) {
     this.query = query;
   }
 
   private static final QPayment p = QPayment.payment;
 
+  @Override
   public Optional<Payment> owned(UUID id, UUID merchant) {
     return Optional.ofNullable(
         query.selectFrom(p).where(p.id.eq(id), p.merchantId.eq(merchant)).fetchOne());
   }
 
+  @Override
   public Payment byCreationKey(UUID merchant, String key) {
     return query.selectFrom(p).where(p.merchantId.eq(merchant), p.createKey.eq(key)).fetchOne();
   }
 
+  @Override
   public Optional<Payment> lockOwned(UUID id, UUID merchant) {
     return Optional.ofNullable(
         query
@@ -35,6 +39,7 @@ public class PaymentQueries {
             .fetchOne());
   }
 
+  @Override
   public Payment lock(UUID id) {
     return query
         .selectFrom(p)
@@ -43,16 +48,7 @@ public class PaymentQueries {
         .fetchOne();
   }
 
-  public Optional<String> approvalDigest(UUID id, String key) {
-    var a = QPaymentApproval.paymentApproval;
-    return Optional.ofNullable(
-        query
-            .select(a.tokenDigest)
-            .from(a)
-            .where(a.paymentId.eq(id), a.approvalKey.eq(key))
-            .fetchOne());
-  }
-
+  @Override
   public List<Payment> pending() {
     return query
         .selectFrom(p)

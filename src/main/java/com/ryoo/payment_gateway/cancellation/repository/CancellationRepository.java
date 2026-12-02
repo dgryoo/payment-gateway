@@ -1,12 +1,14 @@
 package com.ryoo.payment_gateway.cancellation.repository;
 
 import com.ryoo.payment_gateway.cancellation.domain.Cancellation;
-import java.util.*;
-import org.springframework.data.jpa.repository.*;
-import org.springframework.data.repository.Repository;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
 
-public interface CancellationRepository extends Repository<Cancellation, UUID> {
+public interface CancellationRepository
+    extends JpaRepository<Cancellation, UUID>, CancellationRepositoryCustom {
   @Modifying
   @Transactional
   @Query(

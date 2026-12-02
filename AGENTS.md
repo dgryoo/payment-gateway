@@ -27,3 +27,5 @@
 - [코드 리뷰](.agents/skills/code-review/SKILL.md)
 - [테스트 작성](.agents/skills/write-test/SKILL.md)
 - [버그 수정](.agents/skills/fix-bug/SKILL.md)
+
+업무 저장소는 엔티티별로 `XxxRepository extends JpaRepository<Entity, ID>, XxxRepositoryCustom` 형태를 따른다. QueryDSL 코드는 `XxxRepositoryCustomImpl`에 두고 서비스에는 메인 저장소를 주입한다. [저장소 구성 결정](docs/adr/0006-repository-fragments.md)

@@ -1,7 +1,7 @@
 package com.ryoo.payment_gateway.payment.service;
 
 import com.ryoo.payment_gateway.payment.domain.Payment;
-import com.ryoo.payment_gateway.payment.repository.PaymentQueries;
+import com.ryoo.payment_gateway.payment.repository.PaymentRepository;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -17,10 +17,10 @@ import org.springframework.stereotype.Service;
 public class PaymentApprovals {
   private final PaymentTransactions transactions;
   private final MockCardIssuer issuer;
-  private final PaymentQueries payments;
+  private final PaymentRepository payments;
 
   public PaymentApprovals(
-      PaymentTransactions transactions, MockCardIssuer issuer, PaymentQueries payments) {
+      PaymentTransactions transactions, MockCardIssuer issuer, PaymentRepository payments) {
     this.transactions = transactions;
     this.issuer = issuer;
     this.payments = payments;

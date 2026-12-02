@@ -1,24 +1,14 @@
 package com.ryoo.payment_gateway.webhook.repository;
 
 import com.ryoo.payment_gateway.webhook.domain.WebhookDelivery;
-import java.util.*;
-import org.springframework.data.jpa.repository.*;
-import org.springframework.data.repository.Repository;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
 
-public interface WebhookRepository extends Repository<WebhookDelivery, UUID> {
-  @Modifying
-  @Transactional
-  @Query(
-      value =
-          """
-          insert into webhook_subscription(merchant_id,url)
-          values(:merchant,:url)
-          on conflict(merchant_id) do update
-          set url=excluded.url
-          """,
-      nativeQuery = true)
-  void subscribe(UUID merchant, String url);
+public interface WebhookDeliveryRepository
+    extends JpaRepository<WebhookDelivery, UUID>, WebhookDeliveryRepositoryCustom {
 
   @Modifying
   @Transactional

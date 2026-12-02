@@ -1,12 +1,14 @@
 package com.ryoo.payment_gateway.payment.repository;
 
 import com.ryoo.payment_gateway.payment.domain.MockCardApproval;
-import java.util.*;
-import org.springframework.data.jpa.repository.*;
-import org.springframework.data.repository.Repository;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
 
-public interface MockCardApprovalRepository extends Repository<MockCardApproval, UUID> {
+public interface MockCardApprovalRepository
+    extends JpaRepository<MockCardApproval, UUID>, MockCardApprovalRepositoryCustom {
   @Modifying
   @Transactional
   @Query(

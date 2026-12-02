@@ -7,18 +7,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class DeliveryClaims {
-  private final WebhookRepository commands;
-  private final WebhookQueries queries;
+  private final WebhookDeliveryRepository deliveries;
 
-  public DeliveryClaims(WebhookRepository commands, WebhookQueries queries) {
-    this.commands = commands;
-    this.queries = queries;
+  public DeliveryClaims(WebhookDeliveryRepository deliveries) {
+    this.deliveries = deliveries;
   }
 
   @Transactional
   public Optional<WebhookDeliveries.Work> claim(UUID merchant) {
     UUID token = UUID.randomUUID();
-    if (commands.claim(merchant, token) == 0) return Optional.empty();
-    return Optional.of(queries.claimed(token).orElseThrow());
+    if (deliveries.claim(merchant, token) == 0) return Optional.empty();
+    return Optional.of(deliveries.claimed(token).orElseThrow());
   }
 }

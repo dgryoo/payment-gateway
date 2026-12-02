@@ -2,18 +2,19 @@ package com.ryoo.payment_gateway.cancellation.repository;
 
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import com.ryoo.payment_gateway.cancellation.domain.QMockCardCancellation;
-import java.time.*;
-import java.util.*;
-import org.springframework.stereotype.Repository;
+import java.time.OffsetDateTime;
+import java.util.Optional;
+import java.util.UUID;
 
-@Repository
-public class MockCardCancellationQueries {
+public class MockCardCancellationRepositoryCustomImpl
+    implements MockCardCancellationRepositoryCustom {
   private final JPAQueryFactory query;
 
-  public MockCardCancellationQueries(JPAQueryFactory query) {
+  public MockCardCancellationRepositoryCustomImpl(JPAQueryFactory query) {
     this.query = query;
   }
 
+  @Override
   public Optional<String> outcome(UUID reference) {
     var card = QMockCardCancellation.mockCardCancellation;
     var visible =

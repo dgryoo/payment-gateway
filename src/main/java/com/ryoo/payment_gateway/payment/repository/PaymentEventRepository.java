@@ -1,12 +1,14 @@
 package com.ryoo.payment_gateway.payment.repository;
 
 import com.ryoo.payment_gateway.payment.domain.PaymentEvent;
-import java.util.*;
-import org.springframework.data.jpa.repository.*;
-import org.springframework.data.repository.Repository;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
 
-public interface EventRepository extends Repository<PaymentEvent, PaymentEvent.Key> {
+public interface PaymentEventRepository
+    extends JpaRepository<PaymentEvent, PaymentEvent.Key>, PaymentEventRepositoryCustom {
   @Modifying
   @Transactional
   @Query(

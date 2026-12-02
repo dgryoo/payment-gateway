@@ -6,7 +6,6 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.ryoo.payment_gateway.payment.repository.MockCardApprovalQueries;
 import com.ryoo.payment_gateway.payment.repository.MockCardApprovalRepository;
 import com.ryoo.payment_gateway.payment.service.*;
 import com.ryoo.payment_gateway.payment.service.MockCardIssuer.Mode;
@@ -39,8 +38,7 @@ class PaymentFlowTests {
   static final String AUTH = "Bearer test-client";
   static final UUID MERCHANT = UUID.fromString("00000000-0000-4000-a000-000000000001");
   @Autowired JdbcTemplate jdbc;
-  @Autowired MockCardApprovalRepository cardCommands;
-  @Autowired MockCardApprovalQueries cardQueries;
+  @Autowired MockCardApprovalRepository cardRepository;
   @Autowired PaymentApprovals approvals;
   @Autowired PaymentTransactions transactions;
   @MockitoSpyBean MockCardIssuer issuer;
@@ -94,7 +92,7 @@ class PaymentFlowTests {
   }
 
   void mode(Mode mode) {
-    var configured = new MockCardIssuer(cardCommands, cardQueries, mode);
+    var configured = new MockCardIssuer(cardRepository, mode);
     doAnswer(invocation -> configured.submit(invocation.getArgument(0), invocation.getArgument(1)))
         .when(issuer)
         .submit(any(), anyLong());

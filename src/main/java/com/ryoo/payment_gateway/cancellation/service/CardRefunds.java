@@ -1,6 +1,5 @@
 package com.ryoo.payment_gateway.cancellation.service;
 
-import com.ryoo.payment_gateway.cancellation.repository.MockCardCancellationQueries;
 import com.ryoo.payment_gateway.cancellation.repository.MockCardCancellationRepository;
 import com.ryoo.payment_gateway.cancellation.service.Cancellations.*;
 import com.ryoo.payment_gateway.payment.service.MockCardIssuer.Mode;
@@ -11,19 +10,16 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class CardRefunds {
-  private final MockCardCancellationRepository commands;
-  private final MockCardCancellationQueries queries;
+  private final MockCardCancellationRepository cardRefunds;
 
   private final Mode mode;
   private final Cancellations cancellations;
 
   public CardRefunds(
-      MockCardCancellationRepository commands,
-      MockCardCancellationQueries queries,
+      MockCardCancellationRepository cardRefunds,
       @Value("${pg.mock.cancel-mode:${pg.mock.mode:APPROVE}}") Mode mode,
       Cancellations cancellations) {
-    this.commands = commands;
-    this.queries = queries;
+    this.cardRefunds = cardRefunds;
 
     this.mode = mode;
     this.cancellations = cancellations;
@@ -38,12 +34,12 @@ public class CardRefunds {
   }
 
   private Optional<State> lookup(UUID id) {
-    return queries.outcome(id).map(State::valueOf);
+    return cardRefunds.outcome(id).map(State::valueOf);
   }
 
   private State submit(Entry e) {
     if (mode == Mode.TIMEOUT_BEFORE_COMMIT) return State.UNKNOWN;
-    commands.submit(
+    cardRefunds.submit(
         e.cancellationId(),
         e.paymentId(),
         e.amount(),

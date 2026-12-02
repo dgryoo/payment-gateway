@@ -2,6 +2,7 @@ package com.ryoo.payment_gateway.webhook.service;
 
 import com.ryoo.payment_gateway.api.ApiProblem;
 import com.ryoo.payment_gateway.webhook.repository.*;
+import com.ryoo.payment_gateway.webhook.repository.WebhookSubscriptionRepository;
 import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
@@ -14,23 +15,23 @@ public class WebhookDeliveries {
   public record Work(
       UUID eventId, String targetUrl, String payload, int attempts, UUID leaseToken) {}
 
-  private final WebhookRepository commands;
-  private final WebhookQueries queries;
+  private final WebhookSubscriptionRepository subscriptions;
+  private final WebhookDeliveryRepository deliveries;
   private final DeliveryClaims claims;
   private final WebhookTransport transport;
   private final int maxAttempts;
   private final UUID merchant;
 
   public WebhookDeliveries(
-      WebhookRepository commands,
-      WebhookQueries queries,
+      WebhookSubscriptionRepository subscriptions,
+      WebhookDeliveryRepository deliveries,
       DeliveryClaims claims,
       WebhookTransport transport,
       @Value("${pg.webhook.max-attempts:6}") int attempts,
       @Value("${pg.merchant.id:}") String merchant) {
     if (attempts < 1) throw new IllegalArgumentException("Positive webhook attempt limit required");
-    this.commands = commands;
-    this.queries = queries;
+    this.subscriptions = subscriptions;
+    this.deliveries = deliveries;
     this.claims = claims;
     this.transport = transport;
     maxAttempts = attempts;
@@ -39,7 +40,7 @@ public class WebhookDeliveries {
 
   public String subscribe(UUID merchantId, String url) {
     String target = transport.target(url).toASCIIString();
-    commands.subscribe(merchantId, target);
+    subscriptions.subscribe(merchantId, target);
     return target;
   }
 
@@ -61,14 +62,14 @@ public class WebhookDeliveries {
       java.time.OffsetDateTime nextAttempt) {}
 
   public DeliveryStatus status(UUID merchantId, UUID eventId) {
-    return queries
+    return deliveries
         .status(merchantId, eventId)
         .orElseThrow(() -> new ApiProblem(404, "DELIVERY_NOT_FOUND"));
   }
 
   public DeliveryStatus redrive(UUID merchantId, UUID eventId) {
     status(merchantId, eventId);
-    int count = commands.redrive(eventId);
+    int count = deliveries.redrive(eventId);
     if (count != 1) throw new ApiProblem(409, "DELIVERY_NOT_EXHAUSTED");
     return status(merchantId, eventId);
   }
@@ -88,6 +89,6 @@ public class WebhookDeliveries {
     else if (retryable && w.attempts() < maxAttempts) state = "PENDING";
     else state = "EXHAUSTED";
     long seconds = (1L << Math.min(w.attempts(), 10)) + ThreadLocalRandom.current().nextLong(3);
-    commands.finish(state, code, seconds, w.eventId(), w.leaseToken());
+    deliveries.finish(state, code, seconds, w.eventId(), w.leaseToken());
   }
 }

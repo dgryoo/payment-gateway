@@ -6,7 +6,6 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.ryoo.payment_gateway.cancellation.repository.MockCardCancellationQueries;
 import com.ryoo.payment_gateway.cancellation.repository.MockCardCancellationRepository;
 import com.ryoo.payment_gateway.cancellation.service.*;
 import com.ryoo.payment_gateway.payment.service.MockCardIssuer;
@@ -44,8 +43,7 @@ class PostPaymentTests {
   static final String ADMIN = "/v1/admin/merchants/" + M;
   static final String SHOP = "Bearer shop-test", OPERATOR = "Bearer admin-test";
   @Autowired JdbcTemplate jdbc;
-  @Autowired MockCardCancellationRepository cardCommands;
-  @Autowired MockCardCancellationQueries cardQueries;
+  @Autowired MockCardCancellationRepository cardRepository;
 
   @Autowired Cancellations cancellations;
   @Autowired WebhookDeliveries deliveries;
@@ -173,8 +171,7 @@ class PostPaymentTests {
     String path = approved(100);
     UUID payment = UUID.fromString(path.substring(path.lastIndexOf('/') + 1));
     var simulated =
-        new CardRefunds(
-            cardCommands, cardQueries, MockCardIssuer.Mode.TIMEOUT_AFTER_COMMIT, cancellations);
+        new CardRefunds(cardRepository, MockCardIssuer.Mode.TIMEOUT_AFTER_COMMIT, cancellations);
     var pending = simulated.cancel(M, payment, "refund", Cancellations.Mode.PARTIAL, 60L);
     assertThat(pending.status()).isEqualTo(Cancellations.State.UNKNOWN);
     cancel(path, "competing", "{\"mode\":\"FULL\"}").andExpect(status().isConflict());
@@ -182,7 +179,7 @@ class PostPaymentTests {
     jdbc.update("update cancellation set updated_at=now()-interval '2 seconds'");
     simulated.reconcile();
     read(path).andExpect(jsonPath("$.cancelableAmount").value(40));
-    new CardRefunds(cardCommands, cardQueries, MockCardIssuer.Mode.DECLINE, cancellations)
+    new CardRefunds(cardRepository, MockCardIssuer.Mode.DECLINE, cancellations)
         .cancel(M, payment, "decline", Cancellations.Mode.FULL, null);
     read(path).andExpect(jsonPath("$.cancelableAmount").value(40));
   }

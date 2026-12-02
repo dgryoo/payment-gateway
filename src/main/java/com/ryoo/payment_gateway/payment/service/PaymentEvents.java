@@ -1,15 +1,15 @@
 package com.ryoo.payment_gateway.payment.service;
 
-import com.ryoo.payment_gateway.payment.repository.EventRepository;
+import com.ryoo.payment_gateway.payment.repository.PaymentEventRepository;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
 @Service
 public class PaymentEvents {
-  private final EventRepository events;
+  private final PaymentEventRepository events;
 
-  public PaymentEvents(EventRepository events) {
+  public PaymentEvents(PaymentEventRepository events) {
     this.events = events;
   }
 

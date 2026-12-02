@@ -11,8 +11,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.repository.support.Repositories;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
@@ -72,6 +75,23 @@ class PaymentGatewayApplicationTests {
                     entity.getJavaType().getAnnotation(jakarta.persistence.Table.class).name())
             .toList();
     assertThat(mapped).containsExactlyInAnyOrderElementsOf(tables);
+  }
+
+  @Test
+  void allDomainEntitiesHaveComposedRepositories(@Autowired ApplicationContext context)
+      throws ClassNotFoundException {
+    var repositories = new Repositories(context);
+    for (var entity : entityManager.getMetamodel().getEntities()) {
+      var type = entity.getJavaType();
+      if (type == HarnessProbe.class) continue;
+      var metadata = repositories.getRequiredRepositoryInformation(type);
+      var repository = metadata.getRepositoryInterface();
+      assertThat(repository.getSimpleName()).isEqualTo(type.getSimpleName() + "Repository");
+      assertThat(JpaRepository.class.isAssignableFrom(repository)).isTrue();
+      var fragment = Class.forName(repository.getName() + "Custom");
+      assertThat(fragment.isAssignableFrom(repository)).isTrue();
+      assertThat(fragment.isAssignableFrom(Class.forName(fragment.getName() + "Impl"))).isTrue();
+    }
   }
 
   @Test

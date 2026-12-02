@@ -3,9 +3,10 @@ package com.ryoo.payment_gateway.cancellation.service;
 import com.ryoo.payment_gateway.api.ApiProblem;
 import com.ryoo.payment_gateway.cancellation.repository.*;
 import com.ryoo.payment_gateway.payment.domain.Payment;
-import com.ryoo.payment_gateway.payment.repository.PaymentQueries;
+import com.ryoo.payment_gateway.payment.domain.PaymentHistoryEntry;
+import com.ryoo.payment_gateway.payment.repository.PaymentEventRepository;
+import com.ryoo.payment_gateway.payment.repository.PaymentRepository;
 import com.ryoo.payment_gateway.payment.service.PaymentEvents;
-import java.time.OffsetDateTime;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,29 +38,21 @@ public class Cancellations {
 
   public record Claim(Entry entry, boolean fresh) {}
 
-  public record Event(
-      UUID eventId,
-      long sequence,
-      String status,
-      UUID cancellationId,
-      long amountDelta,
-      OffsetDateTime occurredAt) {}
+  public record History(List<PaymentHistoryEntry> items, Long nextCursor) {}
 
-  public record History(List<Event> items, Long nextCursor) {}
-
-  private final PaymentQueries payments;
-  private final CancellationQueries queries;
-  private final CancellationRepository commands;
+  private final PaymentEventRepository paymentEvents;
+  private final PaymentRepository payments;
+  private final CancellationRepository cancellations;
   private final PaymentEvents events;
 
   public Cancellations(
-      PaymentQueries payments,
-      CancellationQueries queries,
-      CancellationRepository commands,
+      PaymentEventRepository paymentEvents,
+      PaymentRepository payments,
+      CancellationRepository cancellations,
       PaymentEvents events) {
+    this.paymentEvents = paymentEvents;
     this.payments = payments;
-    this.queries = queries;
-    this.commands = commands;
+    this.cancellations = cancellations;
     this.events = events;
   }
 
@@ -68,7 +61,7 @@ public class Cancellations {
         payments
             .lockOwned(payment, merchant)
             .orElseThrow(() -> new ApiProblem(404, "PAYMENT_NOT_FOUND"));
-    var previous = queries.byKey(merchant, key);
+    var previous = cancellations.byKey(merchant, key);
     if (previous.isPresent()) {
       Entry e = previous.get();
       if (!payment.equals(e.paymentId())
@@ -83,7 +76,7 @@ public class Cancellations {
     long refund = mode == Mode.FULL ? available : amount;
     if (refund < 1 || refund > available) throw new ApiProblem(409, "INSUFFICIENT_BALANCE");
     UUID id = UUID.randomUUID();
-    int inserted = commands.claim(id, payment, merchant, key, mode.name(), refund);
+    int inserted = cancellations.claim(id, payment, merchant, key, mode.name(), refund);
     if (inserted != 1) throw new ApiProblem(409, "CANCELLATION_CONFLICT");
     Entry entry = new Entry(id, payment, mode, refund, State.PROCESSING);
     event(balance, entry, State.PROCESSING);
@@ -93,9 +86,9 @@ public class Cancellations {
   public Entry finish(Entry submitted, State result) {
     UUID payment = submitted.paymentId();
     Payment locked = payments.lock(payment);
-    Entry current = queries.byId(submitted.cancellationId()).orElseThrow();
+    Entry current = cancellations.byId(submitted.cancellationId()).orElseThrow();
     if (!current.pending()) return current;
-    commands.updateStatus(current.cancellationId(), result.name());
+    cancellations.updateStatus(current.cancellationId(), result.name());
     if (result != current.status()) event(locked, current, result);
     return new Entry(current.cancellationId(), payment, current.mode(), current.amount(), result);
   }
@@ -108,20 +101,20 @@ public class Cancellations {
 
   @Transactional(readOnly = true)
   public Entry get(UUID merchant, UUID payment, UUID id) {
-    return queries
+    return cancellations
         .owned(merchant, payment, id)
         .orElseThrow(() -> new ApiProblem(404, "CANCELLATION_NOT_FOUND"));
   }
 
   @Transactional(readOnly = true)
   public List<Entry> pending() {
-    return queries.pending();
+    return cancellations.pending();
   }
 
   @Transactional(readOnly = true)
   public History history(UUID merchant, UUID payment, long after, int limit) {
     if (payments.owned(payment, merchant).isEmpty()) throw new ApiProblem(404, "PAYMENT_NOT_FOUND");
-    var rows = queries.history(payment, after, limit + 1);
+    var rows = paymentEvents.history(payment, after, limit + 1);
     return rows.size() > limit
         ? new History(rows.subList(0, limit), rows.get(limit - 1).sequence())
         : new History(rows, null);

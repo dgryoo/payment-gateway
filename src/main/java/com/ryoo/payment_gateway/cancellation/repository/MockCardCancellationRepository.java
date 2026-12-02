@@ -1,12 +1,14 @@
 package com.ryoo.payment_gateway.cancellation.repository;
 
 import com.ryoo.payment_gateway.cancellation.domain.MockCardCancellation;
-import java.util.*;
-import org.springframework.data.jpa.repository.*;
-import org.springframework.data.repository.Repository;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
 
-public interface MockCardCancellationRepository extends Repository<MockCardCancellation, UUID> {
+public interface MockCardCancellationRepository
+    extends JpaRepository<MockCardCancellation, UUID>, MockCardCancellationRepositoryCustom {
   @Modifying
   @Transactional
   @Query(

@@ -46,6 +46,25 @@ class ArchitectureTests {
         .resideInAnyPackage("..repository..", "..service..", "org.springframework.web..")
         .allowEmptyShould(true)
         .check(classes);
+    noClasses()
+        .should()
+        .dependOnClassesThat()
+        .resideInAnyPackage("org.springframework.jdbc..", "java.sql", "javax.sql")
+        .check(classes);
+    noClasses()
+        .that()
+        .resideOutsideOfPackage("..config..")
+        .should()
+        .dependOnClassesThat()
+        .haveFullyQualifiedName("jakarta.persistence.EntityManager")
+        .check(classes);
+    noClasses()
+        .that()
+        .resideOutsideOfPackage("..repository..")
+        .should()
+        .dependOnClassesThat()
+        .haveFullyQualifiedName("org.springframework.data.jpa.repository.Query")
+        .check(classes);
     slices()
         .matching(root + ".(*)..")
         .should()

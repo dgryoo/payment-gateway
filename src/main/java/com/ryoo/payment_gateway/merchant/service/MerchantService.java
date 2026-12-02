@@ -1,7 +1,9 @@
 package com.ryoo.payment_gateway.merchant.service;
 
 import com.ryoo.payment_gateway.merchant.domain.Merchant;
+import com.ryoo.payment_gateway.merchant.repository.MerchantQueries;
 import com.ryoo.payment_gateway.merchant.repository.MerchantRepository;
+import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -11,8 +13,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class MerchantService {
   private final MerchantRepository merchants;
 
-  public MerchantService(MerchantRepository merchants) {
+  private final MerchantQueries queries;
+
+  public MerchantService(MerchantRepository merchants, MerchantQueries queries) {
     this.merchants = merchants;
+    this.queries = queries;
   }
 
   @Transactional
@@ -22,8 +27,8 @@ public class MerchantService {
 
   @Transactional
   public Optional<Merchant> update(UUID id, String name, Merchant.Status status) {
-    return merchants
-        .lockForUpdate(id)
+    return queries
+        .lock(id, LockModeType.PESSIMISTIC_WRITE)
         .map(
             m -> {
               m.update(name, status);
@@ -33,6 +38,6 @@ public class MerchantService {
 
   @Transactional(readOnly = true)
   public Optional<Merchant> find(UUID id) {
-    return merchants.findById(id);
+    return queries.find(id);
   }
 }

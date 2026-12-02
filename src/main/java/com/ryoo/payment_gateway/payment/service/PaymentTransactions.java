@@ -1,9 +1,13 @@
 package com.ryoo.payment_gateway.payment.service;
 
 import com.ryoo.payment_gateway.api.ApiProblem;
+import com.ryoo.payment_gateway.merchant.domain.Merchant;
+import com.ryoo.payment_gateway.merchant.repository.MerchantQueries;
 import com.ryoo.payment_gateway.payment.domain.Payment;
 import com.ryoo.payment_gateway.payment.domain.Payment.Status;
+import com.ryoo.payment_gateway.payment.repository.PaymentQueries;
 import com.ryoo.payment_gateway.payment.repository.PaymentRepository;
+import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -16,15 +20,26 @@ public class PaymentTransactions {
 
   private final PaymentRepository payments;
 
-  public PaymentTransactions(PaymentRepository payments) {
+  private final PaymentQueries queries;
+  private final MerchantQueries merchants;
+  private final PaymentEvents events;
+
+  public PaymentTransactions(
+      PaymentRepository payments,
+      PaymentQueries queries,
+      MerchantQueries merchants,
+      PaymentEvents events) {
     this.payments = payments;
+    this.queries = queries;
+    this.merchants = merchants;
+    this.events = events;
   }
 
   public Payment create(UUID merchant, String key, long amount) {
     requireActive(merchant);
     UUID candidate = UUID.randomUUID();
     int inserted = payments.insert(candidate, merchant, key, amount);
-    Payment payment = payments.byCreationKey(merchant, key);
+    Payment payment = queries.byCreationKey(merchant, key);
     if (payment.getAmount() != amount) throw new PaymentConflict("IDEMPOTENCY_CONFLICT");
     if (inserted == 1) record(payment);
     return payment;
@@ -32,16 +47,16 @@ public class PaymentTransactions {
 
   @Transactional(readOnly = true)
   public Optional<Payment> find(UUID merchant, UUID id) {
-    return payments.findByIdAndMerchantId(id, merchant);
+    return queries.owned(id, merchant);
   }
 
   public Optional<Claim> begin(UUID merchant, UUID id, String key, String digest) {
     requireActive(merchant);
-    return payments
+    return queries
         .lockOwned(id, merchant)
         .map(
             payment -> {
-              var existing = payments.approvalDigest(id, key);
+              var existing = queries.approvalDigest(id, key);
               if (existing.isPresent()) {
                 if (!existing.get().equals(digest))
                   throw new PaymentConflict("IDEMPOTENCY_CONFLICT");
@@ -58,7 +73,7 @@ public class PaymentTransactions {
   }
 
   public Payment finish(UUID id, Status observed) {
-    Payment payment = payments.lock(id);
+    Payment payment = queries.lock(id);
     if (payment.isPending() && payment.getStatus() != observed) {
       payment.transition(observed);
       record(payment);
@@ -69,11 +84,19 @@ public class PaymentTransactions {
   }
 
   private void requireActive(UUID merchant) {
-    if (!"ACTIVE".equals(payments.merchantStatus(merchant)))
-      throw new ApiProblem(403, "MERCHANT_SUSPENDED");
+    if (merchants
+            .lock(merchant, LockModeType.PESSIMISTIC_READ)
+            .map(Merchant::getStatus)
+            .orElse(null)
+        != Merchant.Status.ACTIVE) throw new ApiProblem(403, "MERCHANT_SUSPENDED");
   }
 
   private void record(Payment payment) {
-    payments.appendEvent(payment.getId(), payment.getSequence(), payment.getStatus().name());
+    events.record(
+        payment.getId(),
+        payment.getSequence(),
+        payment.getStatus().name(),
+        null,
+        payment.getStatus() == Status.APPROVED ? payment.getAmount() : 0);
   }
 }

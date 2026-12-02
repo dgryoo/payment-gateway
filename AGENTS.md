@@ -14,6 +14,7 @@
 
 - 도메인별 패키지와 트랜잭션 경계를 지킨다. [아키텍처](docs/architecture.md)
 - Jakarta와 Jackson 3 기반 API를 사용한다. Boot 4와 호환되지 않는 의존성이나 API를 도입하지 않는다. [코딩 규칙](docs/coding-conventions.md)
+- 모든 업무 테이블을 JPA 엔티티로 매핑하고 모든 조회는 저장소의 QueryDSL JPA로 작성한다. 네이티브 SQL은 Spring Data Repository 어노테이션으로 한정한다. 사용자 정의 DB 함수·프로시저와 절차형 SQL은 특별한 사유를 ADR로 기록한 경우에만 허용한다. [영속성 결정](docs/adr/0005-jpa-persistence.md)
 - 스키마 변경은 Flyway로 관리하고 통합 테스트에서 PostgreSQL과 Redis를 격리한다. [데이터베이스](docs/database.md) · [테스트](docs/testing.md)
 - 비밀번호·API 키는 환경변수로 공급한다. 카드번호, 인증 헤더, 원문 결제 요청을 로그나 테스트 데이터에 남기지 않는다.
 - 기존 변경을 보존하고 사용자 승인 없이 커밋·푸시·배포하지 않는다. .github/workflows의 CI는 검증과 리포트 수집을 수행한다.

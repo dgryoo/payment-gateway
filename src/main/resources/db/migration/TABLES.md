@@ -1,23 +1,23 @@
 # PG 서비스 테이블 명세서
 
-PostgreSQL에 [V1 가맹점](V1__create_merchant.sql), [V2 결제](V2__create_payment.sql), [V3 취소·통지·정산](V3__create_post_payment_tables.sql)을 순서대로 적용한 물리 스키마 기준이다. 업무 테이블은 12개이며, 금액 컬럼의 단위는 원(KRW)이다. 현재 결제 상태는 `payment`, 상태가 바뀐 순서와 금액 변동은 `payment_event`, 마감된 수수료와 정산 근거는 `settlement_item`에서 확인한다.
+PostgreSQL에 [V1 가맹점](V1__create_merchant.sql), [V2 결제](V2__create_payment.sql), [V3 취소·통지·정산](V3__create_post_payment_tables.sql), [V4 웹훅 트리거 제거](V4__remove_webhook_trigger.sql)를 순서대로 적용한 물리 스키마 기준이다. 업무 테이블은 12개이며, 금액 컬럼의 단위는 원(KRW)이다. 현재 결제 상태는 `payment`, 상태가 바뀐 순서와 금액 변동은 `payment_event`, 마감된 수수료와 정산 근거는 `settlement_item`에서 확인한다.
 
 ## 테이블 목록
 
-| 테이블 | 한 행이 나타내는 것 | 최초 생성 |
-| --- | --- | --- |
-| [merchant](#merchant) | 등록된 가맹점 한 곳 | V1 |
-| [payment](#payment) | 결제 한 건의 현재 상태와 금액 | V2 |
-| [payment_approval](#payment_approval) | 한 결제에 대해 선점된 승인 명령 | V2 |
-| [cancellation](#cancellation) | 전액 또는 부분 취소 시도 한 건 | V3 |
-| [payment_event](#payment_event) | 결제 생성·승인·취소 과정의 상태 변경 한 번 | V2 |
-| [mock_card_approval](#mock_card_approval) | Mock 카드사가 기록한 승인 결과 | V2 |
-| [mock_card_cancellation](#mock_card_cancellation) | Mock 카드사가 기록한 취소 결과 | V3 |
-| [webhook_subscription](#webhook_subscription) | 가맹점이 현재 등록한 통지 수신 주소 | V3 |
-| [webhook_delivery](#webhook_delivery) | 특정 이벤트의 발송 본문과 재시도 상태 | V3 |
-| [fee_rule](#fee_rule) | 가맹점의 특정 시점부터 적용되는 수수료 규칙 | V3 |
-| [settlement](#settlement) | 가맹점의 한 기간에 대한 정산 마감 | V3 |
-| [settlement_item](#settlement_item) | 마감에 산입한 원천 이벤트 한 건의 거래액과 수수료 | V3 |
+| 테이블 | 한 행이 나타내는 것 | 최초 생성 | JPA 엔티티 |
+| --- | --- | --- | --- |
+| [merchant](#merchant) | 등록된 가맹점 한 곳 | V1 | `Merchant` |
+| [payment](#payment) | 결제 한 건의 현재 상태와 금액 | V2 | `Payment` |
+| [payment_approval](#payment_approval) | 한 결제에 대해 선점된 승인 명령 | V2 | `PaymentApproval` |
+| [cancellation](#cancellation) | 전액 또는 부분 취소 시도 한 건 | V3 | `Cancellation` |
+| [payment_event](#payment_event) | 결제 생성·승인·취소 과정의 상태 변경 한 번 | V2 | `PaymentEvent` |
+| [mock_card_approval](#mock_card_approval) | Mock 카드사가 기록한 승인 결과 | V2 | `MockCardApproval` |
+| [mock_card_cancellation](#mock_card_cancellation) | Mock 카드사가 기록한 취소 결과 | V3 | `MockCardCancellation` |
+| [webhook_subscription](#webhook_subscription) | 가맹점이 현재 등록한 통지 수신 주소 | V3 | `WebhookSubscription` |
+| [webhook_delivery](#webhook_delivery) | 특정 이벤트의 발송 본문과 재시도 상태 | V3 | `WebhookDelivery` |
+| [fee_rule](#fee_rule) | 가맹점의 특정 시점부터 적용되는 수수료 규칙 | V3 | `FeeRule` |
+| [settlement](#settlement) | 가맹점의 한 기간에 대한 정산 마감 | V3 | `Settlement` |
+| [settlement_item](#settlement_item) | 마감에 산입한 원천 이벤트 한 건의 거래액과 수수료 | V3 | `SettlementItem` |
 
 ## 관계도
 
@@ -164,7 +164,7 @@ Mock 카드사 측 취소 결과다. 원 카드 승인과의 연결은 DB가 보
 | last_http_status | int | NULL 허용 | 최근 수신처의 HTTP 응답 코드. 응답 코드를 받지 못하면 NULL |
 | lease_token | uuid | NULL 허용 | 시도를 선점한 워커의 토큰. 결과를 기록할 때 소유권 확인 |
 
-`enqueue_payment_event` AFTER INSERT 트리거는 구독 중인 가맹점의 APPROVED·DECLINED·SUCCEEDED·REJECTED 이력에 대해 발송 행을 같은 트랜잭션에서 만든다. 이후 구독 URL이 변경돼도 이 행의 target_url과 payload는 유지된다. `webhook_due`는 PENDING·SENDING 행의 next_attempt를 인덱싱한다.
+애플리케이션의 `PaymentEvents.record`는 구독 중인 가맹점의 APPROVED·DECLINED·SUCCEEDED·REJECTED 이력에 대해 발송 행을 같은 트랜잭션에서 만든다. 이후 구독 URL이 변경돼도 이 행의 target_url과 payload는 유지된다. `webhook_due`는 PENDING·SENDING 행의 next_attempt를 인덱싱한다. V4의 `webhook_delivery_active_lease`는 선점한 행을 임대 토큰으로 조회하는 부분 유니크 인덱스다.
 
 ### fee_rule
 

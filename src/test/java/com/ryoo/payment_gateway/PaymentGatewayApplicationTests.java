@@ -57,6 +57,36 @@ class PaymentGatewayApplicationTests {
   }
 
   @Test
+  void everyApplicationTableHasAnEntity() {
+    var tables =
+        jdbc.queryForList(
+            """
+        select tablename from pg_tables
+        where schemaname=current_schema() and tablename <> 'flyway_schema_history'
+        """,
+            String.class);
+    var mapped =
+        entityManager.getMetamodel().getEntities().stream()
+            .map(
+                entity ->
+                    entity.getJavaType().getAnnotation(jakarta.persistence.Table.class).name())
+            .toList();
+    assertThat(mapped).containsExactlyInAnyOrderElementsOf(tables);
+  }
+
+  @Test
+  void applicationSchemaContainsNoCustomRoutines() {
+    var routines =
+        jdbc.queryForList(
+            """
+        select routine_name from information_schema.routines
+        where routine_schema=current_schema()
+        """,
+            String.class);
+    assertThat(routines).isEmpty();
+  }
+
+  @Test
   void storesAndReadsRedisValue() {
     String key = "harness:" + UUID.randomUUID();
     try {

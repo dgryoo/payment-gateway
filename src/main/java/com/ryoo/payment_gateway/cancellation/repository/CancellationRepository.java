@@ -1,0 +1,32 @@
+package com.ryoo.payment_gateway.cancellation.repository;
+
+import com.ryoo.payment_gateway.cancellation.domain.Cancellation;
+import java.util.*;
+import org.springframework.data.jpa.repository.*;
+import org.springframework.data.repository.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
+public interface CancellationRepository extends Repository<Cancellation, UUID> {
+  @Modifying
+  @Transactional
+  @Query(
+      value =
+          """
+          insert into cancellation(id,payment_id,merchant_id,request_key,mode,amount,status) values (:id,:payment,:merchant,:key,:mode,:amount,'PROCESSING')
+          on conflict do nothing
+          """,
+      nativeQuery = true)
+  int claim(UUID id, UUID payment, UUID merchant, String key, String mode, long amount);
+
+  @Modifying
+  @Transactional
+  @Query(
+      value =
+          """
+          update cancellation
+          set status=:status,updated_at=clock_timestamp()
+          where id=:id
+          """,
+      nativeQuery = true)
+  void updateStatus(UUID id, String status);
+}

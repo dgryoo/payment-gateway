@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
+@Table(name = "payment")
 public class Payment {
   public enum Status {
     READY,
@@ -18,6 +19,16 @@ public class Payment {
 
   @Id private UUID id;
   private UUID merchantId;
+  private String createKey;
+
+  public long recordCancellation(long refund) {
+    canceledAmount += refund;
+    if (refund > 0) status = canceledAmount == amount ? Status.CANCELED : Status.PARTIALLY_CANCELED;
+    sequence++;
+    updatedAt = Instant.now();
+    return sequence;
+  }
+
   private long amount;
 
   @Enumerated(EnumType.STRING)

@@ -6,6 +6,8 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.ryoo.payment_gateway.cancellation.repository.MockCardCancellationQueries;
+import com.ryoo.payment_gateway.cancellation.repository.MockCardCancellationRepository;
 import com.ryoo.payment_gateway.cancellation.service.*;
 import com.ryoo.payment_gateway.payment.service.MockCardIssuer;
 import com.ryoo.payment_gateway.webhook.service.*;
@@ -17,7 +19,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.*;
@@ -43,7 +44,9 @@ class PostPaymentTests {
   static final String ADMIN = "/v1/admin/merchants/" + M;
   static final String SHOP = "Bearer shop-test", OPERATOR = "Bearer admin-test";
   @Autowired JdbcTemplate jdbc;
-  @Autowired JdbcClient db;
+  @Autowired MockCardCancellationRepository cardCommands;
+  @Autowired MockCardCancellationQueries cardQueries;
+
   @Autowired Cancellations cancellations;
   @Autowired WebhookDeliveries deliveries;
   @MockitoSpyBean WebhookTransport transport;
@@ -169,7 +172,9 @@ class PostPaymentTests {
   void uncertainRefundBlocksCompetitionAndCanRecover() throws Exception {
     String path = approved(100);
     UUID payment = UUID.fromString(path.substring(path.lastIndexOf('/') + 1));
-    var simulated = new CardRefunds(db, MockCardIssuer.Mode.TIMEOUT_AFTER_COMMIT, cancellations);
+    var simulated =
+        new CardRefunds(
+            cardCommands, cardQueries, MockCardIssuer.Mode.TIMEOUT_AFTER_COMMIT, cancellations);
     var pending = simulated.cancel(M, payment, "refund", Cancellations.Mode.PARTIAL, 60L);
     assertThat(pending.status()).isEqualTo(Cancellations.State.UNKNOWN);
     cancel(path, "competing", "{\"mode\":\"FULL\"}").andExpect(status().isConflict());
@@ -177,7 +182,7 @@ class PostPaymentTests {
     jdbc.update("update cancellation set updated_at=now()-interval '2 seconds'");
     simulated.reconcile();
     read(path).andExpect(jsonPath("$.cancelableAmount").value(40));
-    new CardRefunds(db, MockCardIssuer.Mode.DECLINE, cancellations)
+    new CardRefunds(cardCommands, cardQueries, MockCardIssuer.Mode.DECLINE, cancellations)
         .cancel(M, payment, "decline", Cancellations.Mode.FULL, null);
     read(path).andExpect(jsonPath("$.cancelableAmount").value(40));
   }

@@ -1,15 +1,9 @@
 package com.ryoo.payment_gateway.merchant.repository;
 
 import com.ryoo.payment_gateway.merchant.domain.Merchant;
-import jakarta.persistence.LockModeType;
-import java.util.Optional;
 import java.util.UUID;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
 
-public interface MerchantRepository extends JpaRepository<Merchant, UUID> {
-  @Lock(LockModeType.PESSIMISTIC_WRITE)
-  @Query("select m from Merchant m where m.id=:id")
-  Optional<Merchant> lockForUpdate(UUID id);
+public interface MerchantRepository extends Repository<Merchant, UUID> {
+  Merchant save(Merchant merchant);
 }
